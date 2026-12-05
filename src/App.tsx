@@ -15,6 +15,7 @@ import {
   X,
   Award,
   GraduationCap,
+  Hand,
 } from 'lucide-react';
 
 import { LogoViriato } from './components/LogoViriato';
@@ -28,6 +29,7 @@ import { EditorPython } from './components/EditorPython';
 import { CamaraDrone } from './components/CamaraDrone';
 import { PainelTelemetria, TelemetriaDrone } from './components/PainelTelemetria';
 import { ControlosManuais, AcaoManual } from './components/ControlosManuais';
+import { AcoesGestosMap, ControloGestosWebcam } from './components/ControloGestosWebcam';
 import { TutorArgos } from './components/TutorArgos';
 import { ModalConsentimento } from './components/ModalConsentimento';
 import { ModalReportarProfessor } from './components/ModalReportarProfessor';
@@ -130,7 +132,18 @@ export default function App() {
   const [missaoConcluidaMsg, setMissaoConcluidaMsg] = useState<string | null>(null);
 
   const [velocidadeManual, setVelocidadeManual] = useState(4);
+  const [gestosAtivos, setGestosAtivos] = useState(false);
   const acoesManuaisRef = useRef<Record<AcaoManual, boolean>>({
+    frente: false,
+    tras: false,
+    esquerda: false,
+    direita: false,
+    subir: false,
+    descer: false,
+    rodar_esq: false,
+    rodar_dir: false,
+  });
+  const acoesGestosRef = useRef<Record<AcaoManual, boolean>>({
     frente: false,
     tras: false,
     esquerda: false,
@@ -345,11 +358,35 @@ export default function App() {
     atualizarTelemetriaEVerificar();
   }, [aExecutar, atualizarTelemetriaEVerificar, velocidadeManual]);
 
-  // Pilotagem manual em direto (teclado + botões) no modo Voo Livre
+  const atualizarAcoesGestos = useCallback((acoes: AcoesGestosMap) => {
+    const g = acoesGestosRef.current;
+    g.frente = Boolean(acoes.frente);
+    g.tras = Boolean(acoes.tras);
+    g.esquerda = Boolean(acoes.esquerda);
+    g.direita = Boolean(acoes.direita);
+    g.subir = Boolean(acoes.subir);
+    g.descer = Boolean(acoes.descer);
+    g.rodar_esq = Boolean(acoes.rodar_esq);
+    g.rodar_dir = Boolean(acoes.rodar_dir);
+  }, []);
+
+  const descolarPorGesto = useCallback(() => {
+    const drone = droneRef.current;
+    if (!drone || aExecutar || drone.emVoo) return;
+    drone.emVoo = true;
+    drone.pos.z = Math.max(1.5, drone.pos.z);
+    drone.velocidadeAlvo = velocidadeManual;
+    gestorAudio.atualizarHelices(0, true);
+    atualizarTelemetriaEVerificar();
+  }, [aExecutar, atualizarTelemetriaEVerificar, velocidadeManual]);
+
+  // Pilotagem manual em direto (teclado + botões no Voo Livre, e gestos da mão por webcam)
   useEffect(() => {
-    if (noArranque || !missaoAtual.modoLivre || aExecutar) {
+    const podePilotarManual = missaoAtual.modoLivre || gestosAtivos;
+    if (noArranque || !podePilotarManual || aExecutar) {
       (Object.keys(acoesManuaisRef.current) as AcaoManual[]).forEach((k) => {
         acoesManuaisRef.current[k] = false;
+        acoesGestosRef.current[k] = false;
       });
       return;
     }
@@ -379,7 +416,7 @@ export default function App() {
     };
 
     const aoPremir = (e: KeyboardEvent) => {
-      if (estaEmCampoTexto(e.target)) return;
+      if (!missaoAtual.modoLivre || estaEmCampoTexto(e.target)) return;
       if (e.code === 'KeyV' && !e.repeat) {
         e.preventDefault();
         alternarVooManual();
@@ -415,10 +452,20 @@ export default function App() {
       if (!drone) return;
 
       const a = acoesManuaisRef.current;
-      const eixoFrente = (a.frente ? 1 : 0) - (a.tras ? 1 : 0);
-      const eixoDir = (a.direita ? 1 : 0) - (a.esquerda ? 1 : 0);
-      const eixoVert = (a.subir ? 1 : 0) - (a.descer ? 1 : 0);
-      const eixoYaw = (a.rodar_dir ? 1 : 0) - (a.rodar_esq ? 1 : 0);
+      const g = acoesGestosRef.current;
+      const frenteAtivo = a.frente || g.frente;
+      const trasAtivo = a.tras || g.tras;
+      const dirAtivo = a.direita || g.direita;
+      const esqAtivo = a.esquerda || g.esquerda;
+      const subirAtivo = a.subir || g.subir;
+      const descerAtivo = a.descer || g.descer;
+      const rodarDirAtivo = a.rodar_dir || g.rodar_dir;
+      const rodarEsqAtivo = a.rodar_esq || g.rodar_esq;
+
+      const eixoFrente = (frenteAtivo ? 1 : 0) - (trasAtivo ? 1 : 0);
+      const eixoDir = (dirAtivo ? 1 : 0) - (esqAtivo ? 1 : 0);
+      const eixoVert = (subirAtivo ? 1 : 0) - (descerAtivo ? 1 : 0);
+      const eixoYaw = (rodarDirAtivo ? 1 : 0) - (rodarEsqAtivo ? 1 : 0);
 
       const haEntrada = eixoFrente !== 0 || eixoDir !== 0 || eixoVert !== 0 || eixoYaw !== 0;
 
@@ -492,6 +539,7 @@ export default function App() {
   }, [
     noArranque,
     missaoAtual.modoLivre,
+    gestosAtivos,
     aExecutar,
     velocidadeManual,
     alternarVooManual,
@@ -1191,6 +1239,18 @@ export default function App() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => setGestosAtivos((v) => !v)}
+                    title="Controlar o drone por gestos da mão na webcam (com desfoque facial RGPD)"
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[0.78rem] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors border ${
+                      gestosAtivos
+                        ? 'bg-[#007680] border-[#00a3ad] text-white'
+                        : 'bg-[#1a262e] hover:border-[#00a3ad]/60 text-[#79c4a3] border-[#273844]'
+                    }`}
+                  >
+                    <Hand size={14} /> {gestosAtivos ? 'Gestos Ativos' : 'Gestos (Webcam)'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => mundoRef.current?.focarDrone()}
                     className="bg-[#1a262e] hover:border-[#00a3ad]/60 text-[#eef5f7] border border-[#273844] rounded-lg px-2.5 py-1 text-[0.78rem] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                   >
@@ -1212,33 +1272,38 @@ export default function App() {
                 aria-label="Simulador 3D do Drone Viriato"
               />
 
-              <div
-                className={`grid gap-3 items-start ${
-                  missaoAtual.modoLivre
-                    ? 'grid-cols-1 xl:grid-cols-[1fr_280px]'
-                    : 'grid-cols-1 sm:max-w-[320px]'
-                }`}
-              >
-                {missaoAtual.modoLivre && (
-                  <ControlosManuais
+              <div className="grid gap-3 items-start grid-cols-1 xl:grid-cols-[1fr_280px]">
+                <div className="flex flex-col gap-3">
+                  {missaoAtual.modoLivre && (
+                    <ControlosManuais
+                      emVoo={telemetria.emVoo}
+                      velocidadeAlvo={velocidadeManual}
+                      inclinacaoCamara={telemetria.inclinacao}
+                      desativado={aExecutar}
+                      aoDefinirAcao={definirAcaoManual}
+                      aoAlternarVoo={alternarVooManual}
+                      aoAlterarVelocidade={(v) => {
+                        setVelocidadeManual(v);
+                        if (droneRef.current) droneRef.current.velocidadeAlvo = v;
+                      }}
+                      aoAlterarInclinacao={(graus) => {
+                        if (droneRef.current) {
+                          droneRef.current.definirInclinacaoCamara(graus);
+                          atualizarTelemetriaEVerificar();
+                        }
+                      }}
+                    />
+                  )}
+
+                  <ControloGestosWebcam
+                    ativo={gestosAtivos}
                     emVoo={telemetria.emVoo}
-                    velocidadeAlvo={velocidadeManual}
-                    inclinacaoCamara={telemetria.inclinacao}
                     desativado={aExecutar}
-                    aoDefinirAcao={definirAcaoManual}
-                    aoAlternarVoo={alternarVooManual}
-                    aoAlterarVelocidade={(v) => {
-                      setVelocidadeManual(v);
-                      if (droneRef.current) droneRef.current.velocidadeAlvo = v;
-                    }}
-                    aoAlterarInclinacao={(graus) => {
-                      if (droneRef.current) {
-                        droneRef.current.definirInclinacaoCamara(graus);
-                        atualizarTelemetriaEVerificar();
-                      }
-                    }}
+                    aoAlternarAtivo={setGestosAtivos}
+                    aoAtualizarAcoes={atualizarAcoesGestos}
+                    aoPedirDescolar={descolarPorGesto}
                   />
-                )}
+                </div>
 
                 <CamaraDrone
                   mundoRef={mundoRef}
