@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+:root {
+  /* Paleta oficial Escola Secundária Viriato em tema escuro */
+  --viriato-teal: #007680;
+  --viriato-teal-claro: #00a3ad;
+  --viriato-menta: #79c4a3;
+  --viriato-laranja: #f57b20;
+  --viriato-amarelo: #feca1d;
+
+  --fundo-principal: #0c1216;
+  --fundo-painel: #131c22;
+  --fundo-elevado: #1a262e;
+  --borda-suave: #273844;
+  --texto-principal: #eef5f7;
+  --texto-secundario: #9cb3be;
+
+  --escala-texto: 1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--fundo-principal);
+  color: var(--texto-principal);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: calc(15px * var(--escala-texto));
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--viriato-amarelo);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Barra de deslocação discreta */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--fundo-principal);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--borda-suave);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--viriato-teal);
+}
+
+/* Blocos grandes e legíveis para o nível Pré-escolar */
+.viriato-blocos-pre .blocklyText {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+}
+
+.viriato-blocos-pre .blocklyFlyout {
+  min-width: 190px;
+}
+
+/* Animações do logótipo do tutor Argos */
+@keyframes argosFlutuar {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes argosGirar {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes argosPiscar {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+    transform-origin: center;
+  }
+  96% {
+    transform: scaleY(0.15);
+    transform-origin: center;
+  }
+}
+
+.argos-logo-flutuar {
+  animation: argosFlutuar 3.2s ease-in-out infinite;
+}
+
+.argos-anel-girar {
+  animation: argosGirar 18s linear infinite;
+}
+
+.argos-olho {
+  animation: argosPiscar 4.8s ease-in-out infinite;
+}
+
+/* Impressão A4 limpa (ocultando interface escura e imprimindo apenas #zona-impressao-a4) */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+    color: #111827 !important;
+    min-height: auto !important;
+    height: auto !important;
+  }
+
+  .viriato-app-shell {
+    display: none !important;
+  }
+
+  #zona-impressao-a4 {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+
+  .quebra-pagina {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .evitar-quebra {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
